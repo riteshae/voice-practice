@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101827">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>VoiceLab — Private Speech Coach</title>
+<style>
+:root{--bg:#0b1220;--panel:#121d2e;--panel2:#18263a;--line:#26364c;--text:#edf3fb;--muted:#9aabc0;--accent:#78a9ff;--green:#45d6a0;--amber:#f3c56b;--red:#ff8585}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#172943 0,#0b1220 52%);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1050px;margin:auto;padding:26px 18px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}.brand{font-weight:800;font-size:21px;letter-spacing:.2px}.brand span{color:var(--accent)}.privacy{font-size:12px;color:var(--green);border:1px solid #245c50;padding:6px 10px;border-radius:20px}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.12;margin:10px 0}.sub{color:var(--muted);max-width:700px;margin:0 0 24px}
+.grid{display:grid;grid-template-columns:1.1fr .9fr;gap:16px}.panel{background:linear-gradient(160deg,var(--panel),#101a2a);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 14px 35px #0002}.panel h2{font-size:17px;margin:0 0 12px}.controls{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+button,.filelabel{border:0;border-radius:11px;padding:11px 15px;font-weight:700;cursor:pointer;background:var(--accent);color:#081426;font-size:14px}button.secondary,.filelabel{background:#263850;color:var(--text);border:1px solid #3a506b}button.danger{background:#522d3a;color:#ffdbe2}button:disabled{opacity:.4;cursor:not-allowed}
+.status{color:var(--muted);font-size:13px;min-height:22px}.meter{height:10px;border-radius:10px;background:#26364c;overflow:hidden}.meter>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#5b9cff,#45d6a0);transition:width .12s}
+.wave{height:76px;width:100%;background:#0c1523;border-radius:12px;border:1px solid var(--line);margin:12px 0}
+.metricgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.metric{background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:13px}.metric small{display:block;color:var(--muted);font-size:12px}.metric strong{font-size:25px;display:block;margin-top:3px}.metric em{font-size:11px;color:var(--muted);font-style:normal}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}textarea,input[type=text]{width:100%;background:#0c1523;color:var(--text);border:1px solid var(--line);border-radius:11px;padding:12px;font:inherit;resize:vertical}textarea{min-height:115px}
+.note{font-size:12px;color:var(--muted);margin-top:8px}.result{margin-top:15px}.result li{margin:7px 0}.tag{display:inline-block;border-radius:20px;padding:3px 8px;background:#233852;color:#b9d3ff;font-size:11px;margin:3px}
+.section{margin-top:16px}.wide{grid-column:1/-1}.hidden{display:none}.footer{color:var(--muted);font-size:12px;margin:20px 2px}.history{width:100%;border-collapse:collapse;font-size:13px}.history td,.history th{text-align:left;border-bottom:1px solid var(--line);padding:8px}.history th{color:var(--muted)}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.wrap{padding:18px 13px 40px}.panel{padding:16px}.metric strong{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><div class="brand">◉ Voice<span>Lab</span></div><div class="privacy">● PRIVATE · PROCESSED IN YOUR BROWSER</div></div>
+  <h1>Speak clearly.<br><span style="color:var(--accent)">Sound confident.</span></h1>
+  <p class="sub">A private practice space for English speaking. Measure pitch, vocal steadiness, loudness, pauses and speaking pace, then review your transcript for fluency patterns. No recording is uploaded.</p>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>1. Record a speaking sample</h2>
+      <p class="note">Try speaking naturally for 30–90 seconds. Use the same short passage or topic each day to compare progress.</p>
+      <div class="controls">
+        <button id="start">● Start recording</button>
+        <button id="stop" class="danger" disabled>■ Stop</button>
+        <button id="play" class="secondary" disabled>▶ Play</button>
+        <button id="download" class="secondary" disabled>↓ Save audio</button>
+      </div>
+      <div class="status" id="status" aria-live="polite">Microphone permission is needed to begin.</div>
+      <canvas class="wave" id="wave" width="900" height="150"></canvas>
+      <div class="note">Live input level</div><div class="meter"><i id="level"></i></div>
+      <div class="note" id="duration">Recording duration: 00:00</div>
+    </section>
+
+    <section class="panel">
+      <h2>2. Voice measurements</h2>
+      <div class="metricgrid">
+        <div class="metric"><small>Average pitch</small><strong id="pitch">—</strong><em>Hz · voiced frames</em></div>
+        <div class="metric"><small>Pitch range</small><strong id="range">—</strong><em>Low–high Hz</em></div>
+        <div class="metric"><small>Average loudness</small><strong id="loud">—</strong><em>Relative RMS level</em></div>
+        <div class="metric"><small>Voice steadiness</small><strong id="steady">—</strong><em>Pitch consistency estimate</em></div>
+      </div>
+      <div class="result">
+        <div class="note">Pitch variation</div><div class="meter"><i id="pitchbar"></i></div>
+        <div class="note" id="pitchhint">Record to see whether your pitch has useful variation.</div>
+        <div class="note" style="margin-top:12px">Average input level</div><div class="meter"><i id="loudbar"></i></div>
+        <div class="note" id="loudhint">Keep a comfortable, consistent distance from the microphone.</div>
+      </div>
+    </section>
+
+    <section class="panel wide">
+      <h2>3. Add your English transcript (optional)</h2>
+      <p class="note">For privacy, this version does not use cloud speech recognition. Type or paste what you said. The app analyses the text locally. A transcript is needed for word count, filler-word and vocabulary analysis.</p>
+      <textarea id="transcript" placeholder="Type what you said here…&#10;&#10;Example: Today I want to talk about my daily routine. I usually wake up at six in the morning…"></textarea>
+      <div class="controls"><button id="analyse" class="secondary">Analyse transcript</button><button id="clear" class="secondary">Clear transcript</button></div>
+      <div class="metricgrid">
+        <div class="metric"><small>Word count</small><strong id="words">—</strong></div>
+        <div class="metric"><small>Speaking rate</small><strong id="wpm">—</strong><em>Words per minute, using recording duration</em></div>
+        <div class="metric"><small>Filler words</small><strong id="fillers">—</strong><em>e.g. um, uh, actually, basically</em></div>
+        <div class="metric"><small>Vocabulary variety</small><strong id="vocab">—</strong><em>Unique words ÷ total words</em></div>
+      </div>
+      <div id="textfeedback" class="result note">Transcript feedback will appear here.</div>
+    </section>
+
+    <section class="panel wide">
+      <h2>4. Your coaching notes</h2>
+      <div id="coaching" class="result note">Complete a recording to receive voice-delivery observations. Add a transcript for English-language feedback.</div>
+      <div class="controls"><button id="save" disabled>Save session summary on this device</button><button id="reset" class="secondary">Reset measurements</button></div>
+    </section>
+
+    <section class="panel wide">
+      <h2>5. Your local progress history</h2>
+      <div id="historyWrap" class="note">No saved sessions yet.</div>
+      <p class="note">Session summaries are stored in this browser's local storage. Audio is not saved unless you download it. Clearing browser data may remove saved history.</p>
+    </section>
+  </div>
+  <p class="footer">VoiceLab is a practice and self-monitoring tool, not a clinical voice assessment. Pitch and loudness vary naturally with age, anatomy, emotion, language, microphone and environment. “Confidence” cannot be reliably diagnosed from sound; the app reports observable delivery patterns only.</p>
+</div>
+<script>
+(() => {
+ const $ = id => document.getElementById(id);
+ let stream=null, ctx=null, analyser=null, source=null, recorder=null, chunks=[], raf=0, durationTimer=0;
+ let recording=false, stopping=false, startedAt=0, elapsed=0, pitchSamples=[], rmsSamples=[], frameCount=0, blobUrl=null, audioBlob=null;
+ const MAX_RECORDING_MS=5*60*1000;
+ const canvas=$('wave'), c=canvas.getContext('2d');
+ function drawIdle(){c.clearRect(0,0,canvas.width,canvas.height);c.strokeStyle='#26364c';c.beginPath();c.moveTo(0,75);c.lineTo(canvas.width,75);c.stroke();}
+ drawIdle();
+ const fmt=s=>{s=Math.max(0,Math.floor(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+ function pitchFrom(buf,sr){
+   let rms=0; for(let i=0;i<buf.length;i++)rms+=buf[i]*buf[i]; rms=Math.sqrt(rms/buf.length);
+   if(rms<0.012)return {pitch:null,rms};
+   let best=-1,bestCorr=0, minLag=Math.floor(sr/350),maxLag=Math.floor(sr/70);
+   for(let lag=minLag;lag<=maxLag;lag++){let corr=0;for(let i=0;i<buf.length-lag;i++)corr+=buf[i]*buf[i+lag];corr/=buf.length-lag;if(corr>bestCorr){bestCorr=corr;best=lag;}}
+   if(best<0||bestCorr<0.01)return {pitch:null,rms};
+   return {pitch:sr/best,rms};
+ }
+ function loop(){
+   if(!recording||!analyser)return;
+   const data=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(data);
+   const {pitch,rms}=pitchFrom(data,ctx.sampleRate); rmsSamples.push(rms);
+   if(pitch&&pitch>65&&pitch<400) pitchSamples.push(pitch);
+   frameCount++;
+   $('level').style.width=Math.min(100,rms*360)+'%';
+   c.clearRect(0,0,canvas.width,canvas.height);c.beginPath();c.strokeStyle='#78a9ff';c.lineWidth=2;
+   const step=Math.max(1,Math.floor(data.length/canvas.width));
+   for(let x=0;x<canvas.width;x++){let y=data[x*step]||0;let py=75+y*65;if(x===0)c.moveTo(x,py);else c.lineTo(x,py);}c.stroke();
+   const seconds=(Date.now()-startedAt)/1000;
+   $('duration').textContent='Recording duration: '+fmt(seconds)+' / 05:00';
+   raf=requestAnimationFrame(loop);
+ }
+ function median(a){if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length/2)];}
+ function showVoice(){
+   const p=pitchSamples, r=rmsSamples;
+   if(!p.length){$('pitch').textContent='N/A';$('range').textContent='N/A';$('steady').textContent='N/A';$('pitchhint').textContent='No clear voiced pitch detected. Try a quiet room and speak naturally.';}
+   else{
+     const avg=p.reduce((a,b)=>a+b,0)/p.length, lo=Math.min(...p),hi=Math.max(...p),med=median(p),mad=median(p.map(x=>Math.abs(x-med)));
+     const variation=avg?Math.min(100,((hi-lo)/avg)*100):0, stability=Math.max(0,Math.min(100,100-(mad/avg)*350));
+     $('pitch').textContent=Math.round(avg);$('range').textContent=Math.round(lo)+'–'+Math.round(hi);$('steady').textContent=Math.round(stability)+'/100';
+     $('pitchbar').style.width=variation+'%';
+     $('pitchhint').textContent=variation<12?'Your pitch changed relatively little in this sample. Try gentle emphasis on key words.':variation<35?'Some pitch variation was detected. Practise expressive but natural emphasis.':'A broad pitch range was detected. Keep variation controlled and comfortable.';
+   }
+   const avgR=r.length?r.reduce((a,b)=>a+b,0)/r.length:0, rel=Math.min(100,avgR*500);
+   $('loud').textContent=avgR?Math.round(rel)+'/100':'N/A';$('loudbar').style.width=rel+'%';
+   $('loudhint').textContent=avgR<.025?'The recorded signal is quiet. Move a little closer to the microphone or check input settings.':avgR>.16?'The signal is strong. Check for clipping or microphone distortion.':'Input level looks usable. Aim for steady, comfortable volume.';
+   const tips=[];
+   if(p.length){const avg=p.reduce((a,b)=>a+b,0)/p.length,lo=Math.min(...p),hi=Math.max(...p);if(hi-lo<avg*.12)tips.push('Pitch variation was limited in this sample. Practise stressing important words and varying sentence endings naturally.');else tips.push('Pitch variation is present. Avoid forcing a deeper or higher voice; aim for relaxed, clear expression.');}
+   if(avgR<.025)tips.push('Your signal was quiet. Check microphone distance and speak toward the microphone without shouting.');
+   if(avgR>.16)tips.push('Your signal level was high. Reduce microphone gain or move slightly farther away if you hear distortion.');
+   if(r.length)tips.push('Keep your shoulders relaxed, breathe comfortably, and pause briefly between ideas.');
+   tips.push('These measurements describe the recording, not your personality or actual confidence.');
+   $('coaching').innerHTML='<ul>'+tips.map(t=>'<li>'+escapeHtml(t)+'</li>').join('')+'</ul>';
+ }
+ function escapeHtml(s){return s.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+ function releaseAudioResources(){
+   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+   if(source){try{source.disconnect();}catch(e){}source=null;}
+   if(ctx&&ctx.state!=='closed'){const oldCtx=ctx;ctx=null;oldCtx.close().catch(()=>{});}else ctx=null;
+   analyser=null;
+ }
+ function finishRecording(){
+   if(!recorder||recorder.state==='inactive')return;
+   if(stopping)return;
+   stopping=true;recording=false;clearInterval(durationTimer);durationTimer=0;
+   cancelAnimationFrame(raf);
+   elapsed=Math.min(MAX_RECORDING_MS,Math.max(0,(Date.now()-startedAt)/1000));
+   $('stop').disabled=true;$('status').textContent=elapsed>=300?'Five-minute recording limit reached. Recording stopped automatically.':'Finalizing recording…';
+   recorder.stop();
+ }
+ $('start').onclick=async()=>{
+   if(recording||stopping)return;
+   $('start').disabled=true;
+   try{
+     if(!navigator.mediaDevices?.getUserMedia)throw new Error('Microphone recording is not supported here. Open this page on HTTPS in a supported browser.');
+     stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false}});
+     ctx=new (window.AudioContext||window.webkitAudioContext)();analyser=ctx.createAnalyser();analyser.fftSize=2048;
+     source=ctx.createMediaStreamSource(stream);source.connect(analyser);
+     chunks=[];pitchSamples=[];rmsSamples=[];frameCount=0;elapsed=0;startedAt=Date.now();recording=true;stopping=false;
+     const mime=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'audio/webm';
+     recorder=new MediaRecorder(stream,{mimeType:mime});
+     recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+     const activeRecorder=recorder;
+     activeRecorder.onstop=()=>{
+       clearInterval(durationTimer);durationTimer=0;
+       audioBlob=new Blob(chunks,{type:activeRecorder.mimeType||'audio/webm'});
+       if(blobUrl)URL.revokeObjectURL(blobUrl);blobUrl=URL.createObjectURL(audioBlob);
+       $('play').disabled=false;$('download').disabled=false;$('save').disabled=false;
+       if(elapsed>=300){$('status').textContent='Five-minute limit reached. Recording analysed locally; nothing was uploaded.';}
+       else $('status').textContent='Recording analysed locally. Your audio has not been uploaded.';
+       showVoice();releaseAudioResources();
+       recorder=null;stopping=false;$('start').disabled=false;$('stop').disabled=true;
+       $('duration').textContent='Recording duration: '+fmt(elapsed)+' / 05:00';
+     };
+     activeRecorder.start(250);$('start').disabled=true;$('stop').disabled=false;$('status').textContent='Recording… speak naturally. Maximum duration: 05:00.';
+     durationTimer=setInterval(()=>{
+       const ms=Date.now()-startedAt;
+       $('duration').textContent='Recording duration: '+fmt(ms/1000)+' / 05:00';
+       if(ms>=MAX_RECORDING_MS)finishRecording();
+     },200);
+     loop();
+   }catch(e){
+     recording=false;stopping=false;clearInterval(durationTimer);durationTimer=0;
+     releaseAudioResources();recorder=null;
+     $('start').disabled=false;$('stop').disabled=true;
+     $('status').textContent=e.message||'Could not access microphone. Check browser permission.';
+   }
+ };
+ $('stop').onclick=()=>{if(recording)finishRecording();};
+ window.addEventListener('pagehide',()=>{
+   clearInterval(durationTimer);durationTimer=0;cancelAnimationFrame(raf);recording=false;
+   if(recorder&&recorder.state!=='inactive'){try{recorder.stop();}catch(e){}}
+   releaseAudioResources();
+   if(blobUrl){URL.revokeObjectURL(blobUrl);blobUrl=null;}
+ });
+ $('play').onclick=()=>{if(blobUrl)new Audio(blobUrl).play();};
+ $('download').onclick=()=>{if(!audioBlob)return;const a=document.createElement('a');a.href=blobUrl;a.download='voicelab-recording.webm';a.click();};
+ function analyseText(){
+   const raw=$('transcript').value.trim(), words=raw.match(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g)||[], lower=words.map(w=>w.toLowerCase());
+   const fillers=['um','uh','erm','actually','basically','literally','like','you know','i mean','sort of','kind of'];
+   let fc=0,found=[];fillers.forEach(f=>{const re=new RegExp('\\b'+f.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','gi');const n=(raw.match(re)||[]).length;if(n){fc+=n;found.push(f+' ('+n+')');}});
+   const unique=new Set(lower),ratio=words.length?unique.size/words.length:0;
+   const sentences=raw.split(/[.!?]+/).map(s=>s.trim()).filter(Boolean),avg=sentences.length?words.length/sentences.length:0;
+   $('words').textContent=words.length||'0';$('fillers').textContent=fc;$('vocab').textContent=words.length?Math.round(ratio*100)+'%':'—';
+   $('wpm').textContent=words.length&&elapsed?Math.round(words.length/(elapsed/60)):'—';
+   const notes=[];
+   if(!words.length)notes.push('Add an English transcript to analyse your language.');
+   else{
+     if(fc>Math.max(2,words.length*.04))notes.push('Filler words appeared frequently ('+found.join(', ')+'). Practise replacing fillers with a short silent pause.');
+     else notes.push('Filler-word count is relatively low in this sample.');
+     if(ratio<.45&&words.length>30)notes.push('Vocabulary variety is on the lower side. Practise using precise alternatives instead of repeating the same words.');
+     else notes.push('Vocabulary variety looks reasonable for this sample length.');
+     if(avg>25)notes.push('Some sentences are long. Break complex thoughts into shorter sentences.');
+     if(avg<5&&sentences.length>3)notes.push('Many short sentences detected. Practise connecting related ideas with because, although, and so.');
+     const repeats=[];const counts={};lower.forEach(w=>{if(w.length>3)counts[w]=(counts[w]||0)+1;});Object.entries(counts).filter(([w,n])=>n>=4&&!['that','this','with','have','your','from','they','there'].includes(w)).sort((a,b)=>b[1]-a[1]).slice(0,5).forEach(([w,n])=>repeats.push(w+' ('+n+')'));
+     if(repeats.length)notes.push('Repeated content words: '+repeats.join(', ')+'. Try suitable synonyms where natural.');
+     notes.push('Basic text checks cannot reliably judge pronunciation, accent, grammar correctness or meaning. Use these as practice hints, not a formal English score.');
+   }
+   $('textfeedback').innerHTML='<ul>'+notes.map(n=>'<li>'+escapeHtml(n)+'</li>').join('')+'</ul>';
+ }
+ $('analyse').onclick=analyseText;
+ $('clear').onclick=()=>{$('transcript').value='';analyseText();};
+ $('save').onclick=()=>{
+   const p=$('pitch').textContent,range=$('range').textContent,loud=$('loud').textContent,steady=$('steady').textContent;
+   const words=$('words').textContent,wpm=$('wpm').textContent,fillers=$('fillers').textContent,vocab=$('vocab').textContent;
+   const item={date:new Date().toLocaleString(),duration:fmt(elapsed),pitch:p,range,loud,steady,words,wpm,fillers,vocab};
+   try{const arr=JSON.parse(localStorage.getItem('voicelab_history')||'[]');arr.unshift(item);localStorage.setItem('voicelab_history',JSON.stringify(arr.slice(0,30)));renderHistory();$('status').textContent='Session summary saved on this device.';}catch(e){$('status').textContent='Could not save. Browser storage may be unavailable.';}
+ };
+ function renderHistory(){try{const arr=JSON.parse(localStorage.getItem('voicelab_history')||'[]');if(!arr.length){$('historyWrap').textContent='No saved sessions yet.';return;}
+ $('historyWrap').innerHTML='<div style="overflow-x:auto"><table class="history"><thead><tr><th>Date</th><th>Pitch</th><th>WPM</th><th>Fillers</th><th>Duration</th></tr></thead><tbody>'+arr.map(x=>'<tr><td>'+escapeHtml(x.date)+'</td><td>'+escapeHtml(x.pitch)+'</td><td>'+escapeHtml(x.wpm)+'</td><td>'+escapeHtml(x.fillers)+'</td><td>'+escapeHtml(x.duration)+'</td></tr>').join('')+'</tbody></table></div>';}catch(e){}}
+ $('reset').onclick=()=>{pitchSamples=[];rmsSamples=[];elapsed=0;['pitch','range','loud','steady','words','wpm','fillers','vocab'].forEach(id=>$(id).textContent='—');['pitchbar','loudbar','level'].forEach(id=>$(id).style.width='0');$('pitchhint').textContent='Record to see whether your pitch has useful variation.';$('loudhint').textContent='Keep a comfortable, consistent distance from the microphone.';$('coaching').textContent='Complete a recording to receive voice-delivery observations.';$('status').textContent='Measurements reset. Saved history is unchanged.';$('duration').textContent='Recording duration: 00:00';$('save').disabled=true;drawIdle();};
+ renderHistory();
+})();
+</script>
+</body>
+</html>
